@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.dynamicpanamabuilders.sitetap",
+    "sha256_cert_fingerprints": ["1D:0C:02:A5:31:FA:B9:54:78:70:60:4B:62:D9:19:5D:64:99:C8:5F:81:F4:07:B1:B3:52:A8:8F:6F:7F:CD:DA"]
+  }
+}]

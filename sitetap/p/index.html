@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Proyecto compartido — Sitetap</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/sitetap/sitetap.css">
+</head>
+<body>
+<div class="wrap">
+  <header><div class="marca" aria-hidden="true">S</div><div><h1>Sitetap</h1><div class="mu">Planos en tu terreno, a tamaño real</div></div></header>
+  <section class="card">
+    <p id="cargando" class="mu">Buscando el proyecto…</p>
+    <div id="ok" hidden>
+      <p class="mu" style="margin:0">Te compartieron</p>
+      <h2 id="nombre" style="font-size:26px"></h2>
+      <p class="mu" id="meta"></p>
+      <div class="fila">
+        <a class="btn pri" id="abrir">Abrir en Sitetap</a>
+        <a class="btn" id="bajar">Descargar el archivo</a>
+      </div>
+      <p class="mu" style="margin-top:16px">¿No tienes la app? Sitetap para Android e iPhone llega pronto a las tiendas. Pide a quien te lo compartió el enlace de instalación de prueba.</p>
+    </div>
+    <p class="error" id="err" role="alert" hidden></p>
+  </section>
+</div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+const nube = createClient('https://uebklbcnreczzxqndnzh.supabase.co', 'sb_publishable_ukwTt-8CZE7oVwwAcbZLaA_klUblLnE');
+const $ = (id) => document.getElementById(id);
+const t = new URLSearchParams(location.search).get('t');
+const fallar = (m) => { $('cargando').hidden = true; $('err').hidden = false; $('err').textContent = m; };
+if (!t) fallar('Este enlace está incompleto.');
+else {
+  const { data, error } = await nube.rpc('proyecto_compartido', { t });
+  const p = data && data[0];
+  if (error || !p) fallar('Este enlace ya no está disponible o el dueño dejó de compartirlo.');
+  else {
+    $('cargando').hidden = true; $('ok').hidden = false;
+    $('nombre').textContent = p.nombre; document.title = p.nombre + ' — Sitetap';
+    $('meta').textContent = `Modelo ${p.tipo} · ${(p.bytes / 1048576).toFixed(1)} MB`;
+    // Android: abre la app si está instalada; si no, se queda en esta página
+    const aqui = location.href;
+    $('abrir').href = /android/i.test(navigator.userAgent)
+      ? `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.dynamicpanamabuilders.sitetap;S.browser_fallback_url=${encodeURIComponent(aqui)};end`
+      : aqui;
+    // Solo se ofrece descargar si es el IFC original (los modelos subidos desde la app van en formato interno)
+    const firmado = p.ruta.endsWith('.ifc') ? await nube.storage.from('modelos').createSignedUrl(p.ruta, 3600, { download: p.nombre + '.ifc' }) : {};
+    if (firmado.data) $('bajar').href = firmado.data.signedUrl; else $('bajar').hidden = true;
+  }
+}
+</script>
+</body>
+</html>

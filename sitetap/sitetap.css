@@ -1,0 +1,28 @@
+:root{--surface:#F7F8F6;--raised:#FFF;--sunken:#EEF1EE;--line:#D9DFDB;--line2:#7A8781;--ink:#14201C;--mu:#56635D;--brand:#1546A8;--brand2:#0F3680;--soft:#E1E9F8;--ok:#1F7A3A;--danger:#B3261E;--r:12px;
+--sans:system-ui,-apple-system,"SF Pro Text",Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:16px/1.5 var(--sans)}
+.wrap{max-width:760px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.marca{width:44px;height:44px;border-radius:12px;background:var(--brand);display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px}
+h1{font-size:28px;margin:0}h2{font-size:20px;margin:0 0 8px}
+.mu{color:var(--mu)}
+.card{background:var(--raised);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu);margin:12px 0}
+input{min-height:52px;border:1px solid var(--line2);border-radius:var(--r);padding:0 14px;font:inherit;color:var(--ink)}
+.btn{min-height:48px;padding:0 22px;border-radius:var(--r);border:1px solid var(--line2);background:var(--raised);font:inherit;font-weight:600;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}.btn.pri:hover{background:var(--brand2)}
+.btn:disabled{opacity:.5;cursor:default}
+.fila{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.drop{border:2px dashed var(--line2);border-radius:20px;padding:36px 20px;text-align:center;cursor:pointer;background:var(--sunken)}
+.drop.sobre{border-color:var(--brand);background:var(--soft)}
+.barra{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:12px}.barra div{height:100%;width:0;background:var(--brand);transition:width .2s}
+ul.lista{list-style:none;margin:0;padding:0}
+ul.lista li{border-top:1px solid var(--line);padding:14px 0}
+ul.lista li:first-child{border-top:0}
+.nombre{font-weight:700}
+.qr{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px;background:var(--sunken);border-radius:var(--r)}
+.qr canvas{border-radius:8px;background:#fff}
+.qr code{word-break:break-all;font-size:13px}
+.error{color:var(--danger)}.ok{color:var(--ok);font-weight:600}
+[hidden]{display:none!important}

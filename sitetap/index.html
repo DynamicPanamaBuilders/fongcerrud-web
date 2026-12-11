@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sitetap — Subir proyectos</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/sitetap/sitetap.css">
+</head>
+<body>
+<div class="wrap">
+  <header><div class="marca" aria-hidden="true">S</div><div><h1>Sitetap</h1><div class="mu">Sube tu proyecto desde la PC y ábrelo en tu celular</div></div></header>
+
+  <!-- Entrar con código -->
+  <section class="card" id="acceso">
+    <h2>Entra con tu correo</h2>
+    <p class="mu">Usa el mismo correo que en la app. Te mandamos un código de 6 dígitos.</p>
+    <div id="pasoCorreo">
+      <label>Correo<input id="correo" type="email" autocomplete="email"></label>
+      <button class="btn pri" id="pedir">Enviarme un código</button>
+    </div>
+    <div id="pasoCodigo" hidden>
+      <label><span>Código que llegó a <b id="aQuien"></b></span><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+      <div class="fila"><button class="btn pri" id="entrar">Entrar</button><button class="btn" id="otro">Cambiar correo</button></div>
+    </div>
+    <p class="error" id="errAcceso" role="alert"></p>
+  </section>
+
+  <!-- Con sesión -->
+  <div id="dentro" hidden>
+    <section class="card">
+      <div class="fila" style="justify-content:space-between;align-items:center;margin:0">
+        <span class="mu">Conectado como <b id="yo"></b></span><button class="btn" id="salir">Salir</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Subir un archivo</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Elegir o arrastrar un archivo IFC">
+        <b>Arrastra aquí tu archivo .ifc</b><br><span class="mu">o haz clic para elegirlo · hasta 500 MB</span>
+      </div>
+      <input type="file" id="archivo" accept=".ifc" hidden>
+      <div id="subiendo" hidden><p id="txtSub" class="mu"></p><div class="barra"><div id="barSub"></div></div></div>
+      <p class="error" id="errSub" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <h2>Tus proyectos</h2>
+      <p class="mu">Aparecen solos en la app (Proyectos) con el mismo correo. Para pasárselo a otra persona o a otro celular, toca <b>Compartir</b>: se crea un enlace y un QR; escanéalo con la cámara del teléfono.</p>
+      <p id="vacio" class="mu" hidden>Todavía no subes ningún proyecto.</p>
+      <p id="cargando" class="mu">Cargando…</p>
+      <p class="error" id="errLista" role="alert"></p>
+      <ul class="lista" id="lista"></ul>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm';
+
+const nube = createClient('https://uebklbcnreczzxqndnzh.supabase.co', 'sb_publishable_ukwTt-8CZE7oVwwAcbZLaA_klUblLnE');
+const $ = (id) => document.getElementById(id);
+const enlace = (t) => `${location.origin}/sitetap/p/?t=${t}`;
+const mb = (b) => (b / 1048576).toFixed(1) + ' MB';
+const traducir = (m) => /expired|invalid/i.test(m) ? 'El código no es válido o ya venció. Pide uno nuevo.'
+  : /rate limit|too many/i.test(m) ? 'Demasiados intentos. Espera unos minutos.' : m;
+
+async function pintar() {
+  const { data: { session } } = await nube.auth.getSession();
+  $('acceso').hidden = !!session; $('dentro').hidden = !session;
+  if (session) { $('yo').textContent = session.user.email; await listar(); }
+}
+
+$('pedir').onclick = async () => {
+  $('errAcceso').textContent = ''; $('pedir').disabled = true;
+  const correo = $('correo').value.trim();
+  const { error } = await nube.auth.signInWithOtp({ email: correo, options: { shouldCreateUser: true } });
+  $('pedir').disabled = false;
+  if (error) return ($('errAcceso').textContent = traducir(error.message));
+  $('aQuien').textContent = correo; $('pasoCorreo').hidden = true; $('pasoCodigo').hidden = false; $('codigo').focus();
+};
+$('entrar').onclick = async () => {
+  $('errAcceso').textContent = '';
+  const { error } = await nube.auth.verifyOtp({ email: $('correo').value.trim(), token: $('codigo').value.trim(), type: 'email' });
+  if (error) return ($('errAcceso').textContent = traducir(error.message));
+  pintar();
+};
+$('otro').onclick = () => { $('pasoCorreo').hidden = false; $('pasoCodigo').hidden = true; };
+$('salir').onclick = async () => { await nube.auth.signOut(); pintar(); };
+
+// Subir
+const drop = $('drop');
+drop.onclick = () => $('archivo').click();
+drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') $('archivo').click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('sobre'); };
+drop.ondragleave = () => drop.classList.remove('sobre');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('sobre'); subir(e.dataTransfer.files[0]); };
+$('archivo').onchange = (e) => { subir(e.target.files[0]); e.target.value = ''; };
+
+async function subir(f) {
+  $('errSub').textContent = '';
+  if (!f) return;
+  if (!/\.ifc$/i.test(f.name)) return ($('errSub').textContent = `«${f.name}» no es un archivo IFC.`);
+  if (f.size > 500 * 1048576) return ($('errSub').textContent = 'El archivo pasa de 500 MB.');
+  const { data: { session } } = await nube.auth.getSession();
+  const ruta = `${session.user.id}/${crypto.randomUUID()}.ifc`;
+  $('subiendo').hidden = false; $('txtSub').textContent = `Subiendo ${f.name} (${mb(f.size)})…`; $('barSub').style.width = '0%';
+  // Subida con progreso real (XHR al endpoint de Storage)
+  const ok = await new Promise((res) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `https://uebklbcnreczzxqndnzh.supabase.co/storage/v1/object/modelos/${ruta}`);
+    x.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
+    x.setRequestHeader('apikey', 'sb_publishable_ukwTt-8CZE7oVwwAcbZLaA_klUblLnE');
+    x.setRequestHeader('x-upsert', 'false');
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = (e) => { if (e.lengthComputable) $('barSub').style.width = (100 * e.loaded / e.total).toFixed(0) + '%'; };
+    x.onload = () => res(x.status >= 200 && x.status < 300 ? true : x.responseText);
+    x.onerror = () => res('Sin conexión.');
+    x.send(f);
+  });
+  if (ok !== true) { $('subiendo').hidden = true; return ($('errSub').textContent = 'No se pudo subir: ' + ok); }
+  const { error } = await nube.from('proyectos').insert({ nombre: f.name.replace(/\.ifc$/i, ''), bytes: f.size, ruta });
+  $('subiendo').hidden = true;
+  if (error) return ($('errSub').textContent = error.message);
+  listar();
+}
+
+async function listar() {
+  $('cargando').hidden = false; $('errLista').textContent = '';
+  const { data, error } = await nube.from('proyectos').select('*').order('creado', { ascending: false });
+  $('cargando').hidden = true;
+  if (error) return ($('errLista').textContent = 'No se pudo cargar la lista. ' + error.message);
+  $('vacio').hidden = data.length > 0;
+  const ul = $('lista'); ul.innerHTML = '';
+  for (const p of data) {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="nombre"></div><div class="mu"></div>
+      <div class="fila"><button class="btn pri" data-a="compartir">Compartir</button>
+      <button class="btn" data-a="dejar" ${p.compartido ? '' : 'hidden'}>Dejar de compartir</button>
+      <button class="btn" data-a="borrar">Borrar</button></div><div class="qr" hidden></div>`;
+    li.querySelector('.nombre').textContent = p.nombre;
+    li.querySelector('.mu').textContent = `${mb(p.bytes)} · ${new Date(p.creado).toLocaleString()}${p.compartido ? ' · compartido' : ''}`;
+    li.querySelector('[data-a=compartir]').onclick = () => compartir(p, li);
+    li.querySelector('[data-a=dejar]').onclick = async () => { await nube.from('proyectos').update({ compartido: false }).eq('id', p.id); listar(); };
+    li.querySelector('[data-a=borrar]').onclick = async () => {
+      if (!confirm(`¿Borrar «${p.nombre}» de tu nube? No se puede deshacer. (Las copias ya bajadas en los celulares se quedan.)`)) return;
+      await nube.storage.from('modelos').remove([p.ruta]);
+      await nube.from('proyectos').delete().eq('id', p.id); listar();
+    };
+    ul.appendChild(li);
+    if (p.compartido) mostrarQR(p, li);
+  }
+}
+
+async function compartir(p, li) {
+  const { error } = await nube.from('proyectos').update({ compartido: true }).eq('id', p.id);
+  if (error) return alert(error.message);
+  p.compartido = true; li.querySelector('[data-a=dejar]').hidden = false; mostrarQR(p, li);
+}
+
+function mostrarQR(p, li) {
+  const box = li.querySelector('.qr'); box.hidden = false; box.innerHTML = '';
+  const url = enlace(p.token);
+  const c = document.createElement('canvas'); QRCode.toCanvas(c, url, { width: 140, margin: 1 });
+  const d = document.createElement('div');
+  d.innerHTML = `<div class="mu">Escanéalo con la cámara del celular o manda este enlace:</div><code></code><div class="fila"><button class="btn">Copiar enlace</button></div>`;
+  d.querySelector('code').textContent = url;
+  d.querySelector('button').onclick = async (e) => { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado ✓'; };
+  box.append(c, d);
+}
+
+nube.auth.onAuthStateChange(() => pintar());
+pintar();
+</script>
+</body>
+</html>
